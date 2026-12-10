@@ -4,14 +4,10 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-# ------------------------------------------------------------
-# Configuration
-# ------------------------------------------------------------
+
 st.set_page_config(page_title="My Best Data App", page_icon="🚗", layout="wide")
 
-# ------------------------------------------------------------
-# Style identique a la demo du cours (fond turquoise, barre laterale bleue)
-# ------------------------------------------------------------
+
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;800&display=swap');
@@ -73,9 +69,7 @@ LIEN_GOOGLE = ("https://docs.google.com/forms/d/e/"
                "1FAIpQLSepQupEYiUeZ8M_3CqTolGE8CYFaLr9-vano49B-ZLT4-hyBg/viewform")
 
 
-# ------------------------------------------------------------
-# Base de donnees SQL
-# ------------------------------------------------------------
+
 @st.cache_data(show_spinner=False)
 def charger_table(table):
     if not os.path.exists(DB):
@@ -106,9 +100,6 @@ def ajouter_sql(df, table):
     return len(df)
 
 
-# ------------------------------------------------------------
-# Petites fonctions d'affichage
-# ------------------------------------------------------------
 def afficher_dimension(df):
     st.subheader("Display data dimension")
     st.write(f"Data dimension: {df.shape[0]} rows and {df.shape[1]} columns.")
@@ -129,9 +120,7 @@ def choix_source(cle, defaut=None):
     return st.session_state.get(cle, defaut)
 
 
-# ------------------------------------------------------------
-# Barre laterale : "User Input Features"
-# ------------------------------------------------------------
+
 st.sidebar.header("User Input Features")
 pages = st.sidebar.selectbox("Pages indexes", list(range(1, 11)))
 option = st.sidebar.selectbox(
@@ -140,9 +129,7 @@ option = st.sidebar.selectbox(
      "Dashboard of the data", "Evaluate the App"],
 )
 
-# ------------------------------------------------------------
-# En-tete
-# ------------------------------------------------------------
+
 st.title("MY BEST DATA APP")
 st.markdown(
     "This app performs webscraping of data from Dakar-Auto and Gaaraas over multiple pages. "
@@ -154,9 +141,7 @@ st.markdown(
     " – [Gaaraas](https://www.gaaraas.com/fr/users/dakar-auto?page=1)"
 )
 
-# ============================================================
-# OPTION 1 : SCRAPING EN DIRECT (Selenium)
-# ============================================================
+
 if option == "Scrape data using Selenium":
     st.info(f"Pages to scrape: {pages}. Live scraping is limited to a few pages to stay fast.")
     lancer = None
@@ -196,9 +181,7 @@ if option == "Scrape data using Selenium":
             total = ajouter_sql(propre, TABLES[src])
             st.success(f"Database updated: {total} ads in table '{TABLES[src]}'.")
 
-# ============================================================
-# OPTION 2 : TELECHARGER LES DONNEES BRUTES (Web Scraper)
-# ============================================================
+
 elif option == "Download scraped data":
     st.write("Raw data scraped with the **Web Scraper** Chrome extension (not cleaned).")
     source = choix_source("src_dl")
@@ -214,9 +197,7 @@ elif option == "Download scraped data":
                 st.download_button(f"Download raw CSV ({source})", f.read(),
                                    file_name=os.path.basename(chemin), mime="text/csv")
 
-# ============================================================
-# OPTION 3 : DASHBOARD (donnees nettoyees Selenium, lues en SQL)
-# ============================================================
+
 elif option == "Dashboard of the data":
     source = choix_source("src_dash", defaut="Dakar-Auto")
     st.subheader(f"Dashboard: {source}")
@@ -284,9 +265,7 @@ elif option == "Dashboard of the data":
                        d.to_csv(index=False).encode("utf-8"),
                        file_name=f"{TABLES[source]}_filtered.csv", mime="text/csv")
 
-# ============================================================
-# OPTION 4 : FORMULAIRES D'EVALUATION
-# ============================================================
+
 elif option == "Evaluate the App":
     st.subheader("Evaluate the App")
     st.write("Please give your feedback (5 to 10 minutes) with one of the two forms:")
