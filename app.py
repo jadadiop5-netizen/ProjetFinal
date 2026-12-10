@@ -9,6 +9,44 @@ import streamlit as st
 # ------------------------------------------------------------
 st.set_page_config(page_title="My Best Data App", page_icon="🚗", layout="wide")
 
+# ------------------------------------------------------------
+# Style identique a la demo du cours (fond turquoise, barre laterale bleue)
+# ------------------------------------------------------------
+st.markdown("""
+<style>
+/* Fond turquoise avec texture */
+.stApp, [data-testid="stAppViewContainer"] {
+    background-color: #007a85 !important;
+    background-image:
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.14 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+        radial-gradient(circle at 50% 55%, #00a8b0 0%, #00858f 45%, #00616a 100%) !important;
+}
+/* Barre du haut grise */
+[data-testid="stHeader"] { background-color: #92979f !important; }
+/* Barre laterale bleue */
+[data-testid="stSidebar"] { background-color: #7ab5e8 !important; }
+[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] label, [data-testid="stSidebar"] p { color: #ffffff !important; }
+/* Listes deroulantes grises */
+div[data-baseweb="select"] > div { background-color: #9a9ca5 !important; border: none !important; }
+div[data-baseweb="select"] *, div[data-baseweb="select"] svg { color: #ffffff !important; fill: #ffffff !important; }
+/* Boutons gris centres */
+.stButton, .stDownloadButton { display: flex; justify-content: center; }
+.stButton > button, .stDownloadButton > button, .stLinkButton a {
+    background-color: #9a9ca5 !important; color: #ffffff !important;
+    border: none !important; width: 340px; max-width: 100%;
+}
+.stButton > button:hover, .stDownloadButton > button:hover, .stLinkButton a:hover {
+    background-color: #868891 !important;
+}
+.stLinkButton { display: flex; justify-content: center; }
+/* Titre noir, gras, centre */
+.stApp h1 { text-align: center; color: #000000 !important; font-weight: 800; }
+.stApp h2, .stApp h3, .stApp p, .stApp li, .stApp label { color: #ffffff; }
+.block-container { max-width: 1100px; }
+</style>
+""", unsafe_allow_html=True)
+
 DB = "data/scraping.db"
 FICHIERS_BRUTS = {
     "Dakar-Auto": "data/dakar_auto_webscraper.csv",
@@ -62,12 +100,17 @@ def afficher_dimension(df):
     st.write(f"Data dimension: {df.shape[0]} rows and {df.shape[1]} columns.")
 
 
+def montrer(conteneur, fig):
+    """Graphique sur fond blanc (lisible sur le fond turquoise)."""
+    fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="black")
+    conteneur.plotly_chart(fig, theme=None)
+
+
 def choix_source(cle, defaut=None):
-    """Deux boutons (Dakar-Auto / Gaaraas) ; le choix est memorise."""
-    c1, c2 = st.columns(2)
-    if c1.button("Dakar-Auto data", key=cle + "_d"):
+    """Deux boutons empiles (Dakar-Auto / Gaaraas) ; le choix est memorise."""
+    if st.button("Dakar-Auto data", key=cle + "_d"):
         st.session_state[cle] = "Dakar-Auto"
-    if c2.button("Gaaraas data", key=cle + "_g"):
+    if st.button("Gaaraas data", key=cle + "_g"):
         st.session_state[cle] = "Gaaraas"
     return st.session_state.get(cle, defaut)
 
@@ -102,11 +145,10 @@ st.markdown(
 # ============================================================
 if option == "Scrape data using Selenium":
     st.info(f"Pages to scrape: {pages}. Live scraping is limited to a few pages to stay fast.")
-    c1, c2 = st.columns(2)
     lancer = None
-    if c1.button("Dakar-Auto data", key="scrape_d"):
+    if st.button("Dakar-Auto data", key="scrape_d"):
         lancer = "Dakar-Auto"
-    if c2.button("Gaaraas data", key="scrape_g"):
+    if st.button("Gaaraas data", key="scrape_g"):
         lancer = "Gaaraas"
 
     if lancer:
@@ -196,30 +238,30 @@ elif option == "Dashboard of the data":
     g1, g2 = st.columns(2)
     top = d["marque"].value_counts().head(5).reset_index()
     top.columns = ["marque", "annonces"]
-    g1.plotly_chart(px.bar(top, x="marque", y="annonces", title="Top 5 brands"))
+    montrer(g1, px.bar(top, x="marque", y="annonces", title="Top 5 brands"))
 
     seuil = d["prix"].quantile(0.99)
-    g2.plotly_chart(px.histogram(d[d["prix"] <= seuil], x="prix", nbins=40,
+    montrer(g2, px.histogram(d[d["prix"] <= seuil], x="prix", nbins=40,
                                  title="Price distribution (99 % of ads)"))
 
     g3, g4 = st.columns(2)
     par_annee = d.groupby("annee", as_index=False)["prix"].mean()
-    g3.plotly_chart(px.line(par_annee, x="annee", y="prix", markers=True,
+    montrer(g3, px.line(par_annee, x="annee", y="prix", markers=True,
                             title="Average price by year"))
 
     if source == "Dakar-Auto":
-        g4.plotly_chart(px.pie(d, names="carburant", title="Fuel type"))
+        montrer(g4, px.pie(d, names="carburant", title="Fuel type"))
         g5, g6 = st.columns(2)
-        g5.plotly_chart(px.pie(d, names="transmission", title="Transmission"))
+        montrer(g5, px.pie(d, names="transmission", title="Transmission"))
         cat = d["categorie"].value_counts().reset_index()
         cat.columns = ["categorie", "annonces"]
-        g6.plotly_chart(px.bar(cat, x="categorie", y="annonces", title="Vehicle categories"))
+        montrer(g6, px.bar(cat, x="categorie", y="annonces", title="Vehicle categories"))
         cols_tableau = [c for c in d.columns if c != "image_url"]
     else:
-        g4.plotly_chart(px.pie(d, names="boite_vitesse", title="Gearbox"))
+        montrer(g4, px.pie(d, names="boite_vitesse", title="Gearbox"))
         reg = d["region"].value_counts().reset_index()
         reg.columns = ["region", "annonces"]
-        st.plotly_chart(px.bar(reg, x="region", y="annonces", title="Ads by region"))
+        montrer(st, px.bar(reg, x="region", y="annonces", title="Ads by region"))
         cols_tableau = list(d.columns)
 
     st.caption(f"Preview of the first 1 000 rows out of {len(d):,}".replace(",", " "))
@@ -234,6 +276,5 @@ elif option == "Dashboard of the data":
 elif option == "Evaluate the App":
     st.subheader("Evaluate the App")
     st.write("Please give your feedback (5 to 10 minutes) with one of the two forms:")
-    c1, c2 = st.columns(2)
-    c1.link_button("📋 Kobo form", LIEN_KOBO)
-    c2.link_button("📝 Google Forms", LIEN_GOOGLE)
+    st.link_button("📋 Kobo form", LIEN_KOBO)
+    st.link_button("📝 Google Forms", LIEN_GOOGLE)
