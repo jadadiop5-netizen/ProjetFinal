@@ -7,7 +7,7 @@ import streamlit as st
 # ------------------------------------------------------------
 # Configuration
 # ------------------------------------------------------------
-st.set_page_config(page_title="Voitures au Sénégal", page_icon="🚗", layout="wide")
+st.set_page_config(page_title="My Best Data App", page_icon="🚗", layout="wide")
 
 DB = "data/scraping.db"
 FICHIERS_BRUTS = {
@@ -55,178 +55,185 @@ def ajouter_sql(df, table):
 
 
 # ------------------------------------------------------------
-# Navigation
+# Petites fonctions d'affichage
 # ------------------------------------------------------------
-st.sidebar.title("🚗 Voitures au Sénégal")
-page = st.sidebar.radio(
-    "Navigation",
-    ["Accueil", "Scraper des données", "Données brutes (Web Scraper)",
-     "Dashboard", "Évaluation"],
+def afficher_dimension(df):
+    st.subheader("Display data dimension")
+    st.write(f"Data dimension: {df.shape[0]} rows and {df.shape[1]} columns.")
+
+
+def choix_source(cle, defaut=None):
+    """Deux boutons (Dakar-Auto / Gaaraas) ; le choix est memorise."""
+    c1, c2 = st.columns(2)
+    if c1.button("Dakar-Auto data", key=cle + "_d"):
+        st.session_state[cle] = "Dakar-Auto"
+    if c2.button("Gaaraas data", key=cle + "_g"):
+        st.session_state[cle] = "Gaaraas"
+    return st.session_state.get(cle, defaut)
+
+
+# ------------------------------------------------------------
+# Barre laterale : "User Input Features"
+# ------------------------------------------------------------
+st.sidebar.header("User Input Features")
+pages = st.sidebar.selectbox("Pages indexes", list(range(1, 11)))
+option = st.sidebar.selectbox(
+    "Options",
+    ["Scrape data using Selenium", "Download scraped data",
+     "Dashboard of the data", "Evaluate the App"],
+)
+
+# ------------------------------------------------------------
+# En-tete
+# ------------------------------------------------------------
+st.title("MY BEST DATA APP")
+st.markdown(
+    "This app performs webscraping of data from Dakar-Auto and Gaaraas over multiple pages. "
+    "And we can also download scraped data from the app directly without scraping them."
+)
+st.markdown(
+    "* **Python libraries:** pandas, streamlit, selenium, plotly, sqlite3\n"
+    "* **Data source:** [Dakar-Auto](https://dakar-auto.com/senegal/voitures-4?&page=1)"
+    " – [Gaaraas](https://www.gaaraas.com/fr/users/dakar-auto?page=1)"
 )
 
 # ============================================================
-# ACCUEIL
+# OPTION 1 : SCRAPING EN DIRECT (Selenium)
 # ============================================================
-if page == "Accueil":
-    st.title("Collecte et analyse d'annonces de voitures au Sénégal")
-    st.write(
-        "Cette application permet de **scraper** des annonces (Dakar-Auto et Gaaraas), "
-        "de **télécharger les données brutes** obtenues avec Web Scraper, "
-        "de consulter un **dashboard** des données nettoyées et d'accéder aux "
-        "**formulaires d'évaluation**."
-    )
+if option == "Scrape data using Selenium":
+    st.info(f"Pages to scrape: {pages}. Live scraping is limited to a few pages to stay fast.")
     c1, c2 = st.columns(2)
-    for col, source in zip((c1, c2), TABLES):
-        d = charger_table(TABLES[source])
-        col.metric(f"Annonces en base ({source})", f"{len(d):,}".replace(",", " "))
+    lancer = None
+    if c1.button("Dakar-Auto data", key="scrape_d"):
+        lancer = "Dakar-Auto"
+    if c2.button("Gaaraas data", key="scrape_g"):
+        lancer = "Gaaraas"
 
-# ============================================================
-# SCRAPING EN DIRECT (Selenium)
-# ============================================================
-elif page == "Scraper des données":
-    st.title("Scraper des données (Selenium)")
-    st.info("Le scraping en direct est limité à quelques pages pour rester rapide.")
-
-    source = st.selectbox("Source", list(TABLES))
-    n_pages = st.number_input("Nombre de pages à scraper", min_value=1, max_value=5, value=2)
-
-    if st.button("Lancer le scraping", type="primary"):
+    if lancer:
         try:
-            with st.spinner("Scraping en cours..."):
-                if source == "Dakar-Auto":
+            with st.spinner(f"Scraping {lancer} ({pages} page(s))..."):
+                if lancer == "Dakar-Auto":
                     from scraping_dakar_auto import scrape_dakar_auto, nettoyer_dakar_auto
-                    brut = scrape_dakar_auto(max_pages=int(n_pages))
+                    brut = scrape_dakar_auto(max_pages=int(pages))
                     propre = nettoyer_dakar_auto(brut) if not brut.empty else brut
                 else:
                     from scraping_gaaraas import scrape_gaaraas, nettoyer_gaaraas
-                    brut = scrape_gaaraas(max_pages=int(n_pages))
+                    brut = scrape_gaaraas(max_pages=int(pages))
                     propre = nettoyer_gaaraas(brut)
-            st.session_state["resultat"] = (source, brut, propre)
+            st.session_state["resultat"] = (lancer, brut, propre)
         except Exception as e:
-            st.error(f"Erreur pendant le scraping : {e}")
+            st.error(f"Error during scraping: {e}")
 
     if "resultat" in st.session_state:
         src, brut, propre = st.session_state["resultat"]
-        st.success(f"{src} : {len(brut)} annonces brutes, {len(propre)} après nettoyage.")
-        onglet1, onglet2 = st.tabs(["Données nettoyées", "Données brutes Selenium"])
+        st.success(f"{src}: {len(brut)} raw ads, {len(propre)} after cleaning.")
+        afficher_dimension(propre)
+        onglet1, onglet2 = st.tabs(["Cleaned data", "Raw Selenium data"])
         with onglet1:
-            st.dataframe(propre, use_container_width=True)
-            st.download_button("Télécharger (CSV nettoyé)",
+            st.dataframe(propre)
+            st.download_button("Download cleaned CSV",
                                propre.to_csv(index=False).encode("utf-8"),
                                file_name=f"{TABLES[src]}_scrape.csv", mime="text/csv")
         with onglet2:
-            st.dataframe(brut, use_container_width=True)
-
-        if not propre.empty and st.button("Enregistrer dans la base SQL"):
+            st.dataframe(brut)
+        if not propre.empty and st.button("Save to SQL database"):
             total = ajouter_sql(propre, TABLES[src])
-            st.success(f"Base mise à jour : {total} annonces dans la table « {TABLES[src]} ».")
+            st.success(f"Database updated: {total} ads in table '{TABLES[src]}'.")
 
 # ============================================================
-# TELECHARGEMENT DES DONNEES BRUTES WEB SCRAPER
+# OPTION 2 : TELECHARGER LES DONNEES BRUTES (Web Scraper)
 # ============================================================
-elif page == "Données brutes (Web Scraper)":
-    st.title("Données brutes (Web Scraper, sans nettoyage)")
-    st.write("Fichiers obtenus avec l'extension Chrome **Web Scraper**, non nettoyés.")
-
-    for source, chemin in FICHIERS_BRUTS.items():
-        st.subheader(source)
+elif option == "Download scraped data":
+    st.write("Raw data scraped with the **Web Scraper** Chrome extension (not cleaned).")
+    source = choix_source("src_dl")
+    if source:
+        chemin = FICHIERS_BRUTS[source]
         if not os.path.exists(chemin):
-            st.warning(f"Fichier introuvable : {chemin}")
-            continue
-        brut = pd.read_csv(chemin)
-        st.write(f"{len(brut):,} lignes × {brut.shape[1]} colonnes".replace(",", " "))
-        st.dataframe(brut.head(50), use_container_width=True)
-        with open(chemin, "rb") as f:
-            st.download_button(f"Télécharger le CSV brut ({source})", f.read(),
-                               file_name=os.path.basename(chemin), mime="text/csv",
-                               key=f"dl_{source}")
+            st.warning(f"File not found: {chemin}")
+        else:
+            brut = pd.read_csv(chemin)
+            afficher_dimension(brut)
+            st.dataframe(brut.head(100))
+            with open(chemin, "rb") as f:
+                st.download_button(f"Download raw CSV ({source})", f.read(),
+                                   file_name=os.path.basename(chemin), mime="text/csv")
 
 # ============================================================
-# DASHBOARD
+# OPTION 3 : DASHBOARD (donnees nettoyees Selenium, lues en SQL)
 # ============================================================
-elif page == "Dashboard":
-    st.title("Dashboard des données nettoyées (Selenium)")
-    source = st.radio("Source", list(TABLES), horizontal=True)
+elif option == "Dashboard of the data":
+    source = choix_source("src_dash", defaut="Dakar-Auto")
+    st.subheader(f"Dashboard: {source}")
     df = charger_table(TABLES[source])
 
     if df.empty:
-        st.warning("Aucune donnée en base pour cette source.")
+        st.warning("No data in the database for this source.")
         st.stop()
 
-    # ----- filtres -----
-    with st.expander("Filtres", expanded=True):
+    with st.expander("Filters", expanded=False):
         f1, f2 = st.columns(2)
-        marques = f1.multiselect("Marque", sorted(df["marque"].dropna().unique()))
+        marques = f1.multiselect("Brand", sorted(df["marque"].dropna().unique()))
         a_min, a_max = int(df["annee"].min()), int(df["annee"].max())
-        annees = f2.slider("Année", a_min, a_max, (a_min, a_max)) if a_min < a_max else (a_min, a_max)
+        annees = f2.slider("Year", a_min, a_max, (a_min, a_max)) if a_min < a_max else (a_min, a_max)
         p_min, p_max = int(df["prix"].min()), int(df["prix"].max())
-        prix = st.slider("Prix (FCFA)", p_min, p_max, (p_min, p_max), step=100_000) \
+        prix = st.slider("Price (FCFA)", p_min, p_max, (p_min, p_max), step=100_000) \
             if p_min < p_max else (p_min, p_max)
 
     d = df[df["annee"].between(*annees) & df["prix"].between(*prix)]
     if marques:
         d = d[d["marque"].isin(marques)]
     if d.empty:
-        st.warning("Aucune annonce avec ces filtres.")
+        st.warning("No ads match these filters.")
         st.stop()
 
-    # ----- indicateurs -----
+    afficher_dimension(d)
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Annonces", f"{len(d):,}".replace(",", " "))
-    k2.metric("Prix moyen", f"{d['prix'].mean():,.0f} FCFA".replace(",", " "))
-    k3.metric("Prix médian", f"{d['prix'].median():,.0f} FCFA".replace(",", " "))
-    k4.metric("Année moyenne", f"{d['annee'].mean():.0f}")
+    k1.metric("Ads", f"{len(d):,}".replace(",", " "))
+    k2.metric("Average price", f"{d['prix'].mean():,.0f} FCFA".replace(",", " "))
+    k3.metric("Median price", f"{d['prix'].median():,.0f} FCFA".replace(",", " "))
+    k4.metric("Average year", f"{d['annee'].mean():.0f}")
 
-    # ----- graphiques -----
     g1, g2 = st.columns(2)
-    top = d["marque"].value_counts().head(15).reset_index()
+    top = d["marque"].value_counts().head(5).reset_index()
     top.columns = ["marque", "annonces"]
-    g1.plotly_chart(px.bar(top, x="annonces", y="marque", orientation="h",
-                           title="Top 15 des marques").update_yaxes(autorange="reversed"),
-                    use_container_width=True)
+    g1.plotly_chart(px.bar(top, x="marque", y="annonces", title="Top 5 brands"))
 
     seuil = d["prix"].quantile(0.99)
     g2.plotly_chart(px.histogram(d[d["prix"] <= seuil], x="prix", nbins=40,
-                                 title="Distribution des prix (99 % des annonces)"),
-                    use_container_width=True)
+                                 title="Price distribution (99 % of ads)"))
 
     g3, g4 = st.columns(2)
     par_annee = d.groupby("annee", as_index=False)["prix"].mean()
     g3.plotly_chart(px.line(par_annee, x="annee", y="prix", markers=True,
-                            title="Prix moyen par année"), use_container_width=True)
+                            title="Average price by year"))
 
     if source == "Dakar-Auto":
-        g4.plotly_chart(px.pie(d, names="carburant", title="Carburant"),
-                        use_container_width=True)
+        g4.plotly_chart(px.pie(d, names="carburant", title="Fuel type"))
         g5, g6 = st.columns(2)
-        g5.plotly_chart(px.pie(d, names="transmission", title="Transmission"),
-                        use_container_width=True)
+        g5.plotly_chart(px.pie(d, names="transmission", title="Transmission"))
         cat = d["categorie"].value_counts().reset_index()
         cat.columns = ["categorie", "annonces"]
-        g6.plotly_chart(px.bar(cat, x="categorie", y="annonces",
-                               title="Catégories de véhicules"), use_container_width=True)
+        g6.plotly_chart(px.bar(cat, x="categorie", y="annonces", title="Vehicle categories"))
         cols_tableau = [c for c in d.columns if c != "image_url"]
     else:
-        g4.plotly_chart(px.pie(d, names="boite_vitesse", title="Boîte de vitesse"),
-                        use_container_width=True)
+        g4.plotly_chart(px.pie(d, names="boite_vitesse", title="Gearbox"))
         reg = d["region"].value_counts().reset_index()
         reg.columns = ["region", "annonces"]
-        st.plotly_chart(px.bar(reg, x="region", y="annonces", title="Annonces par région"),
-                        use_container_width=True)
+        st.plotly_chart(px.bar(reg, x="region", y="annonces", title="Ads by region"))
         cols_tableau = list(d.columns)
 
-    st.subheader("Données filtrées")
-    st.dataframe(d[cols_tableau], use_container_width=True)
-    st.download_button("Télécharger les données filtrées (CSV)",
+    st.caption(f"Preview of the first 1 000 rows out of {len(d):,}".replace(",", " "))
+    st.dataframe(d[cols_tableau].head(1000))
+    st.download_button("Download filtered data (CSV)",
                        d.to_csv(index=False).encode("utf-8"),
-                       file_name=f"{TABLES[source]}_filtre.csv", mime="text/csv")
+                       file_name=f"{TABLES[source]}_filtered.csv", mime="text/csv")
 
 # ============================================================
-# FORMULAIRES D'EVALUATION
+# OPTION 4 : FORMULAIRES D'EVALUATION
 # ============================================================
-elif page == "Évaluation":
-    st.title("Évaluer l'application")
-    st.write("Merci de donner votre avis (5 à 10 minutes), via l'un des deux formulaires :")
+elif option == "Evaluate the App":
+    st.subheader("Evaluate the App")
+    st.write("Please give your feedback (5 to 10 minutes) with one of the two forms:")
     c1, c2 = st.columns(2)
-    c1.link_button("📋 Formulaire Kobo", LIEN_KOBO, use_container_width=True)
-    c2.link_button("📝 Formulaire Google Forms", LIEN_GOOGLE, use_container_width=True)
+    c1.link_button("📋 Kobo form", LIEN_KOBO)
+    c2.link_button("📝 Google Forms", LIEN_GOOGLE)
